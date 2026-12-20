@@ -1,0 +1,387 @@
+const schema={
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "subtitle": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "words": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/card"
+      }
+    },
+    "phrases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/card"
+      }
+    },
+    "sentences": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/card"
+      }
+    },
+    "scene": {
+      "type": "object",
+      "properties": {
+        "picture": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "description": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "spots": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 90
+              },
+              "y": {
+                "type": "number",
+                "minimum": 10,
+                "maximum": 90
+              },
+              "label": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "lines": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "speaker": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "en": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "zh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "speaker",
+                    "en",
+                    "zh"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "label",
+              "lines"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "picture",
+        "description",
+        "spots"
+      ],
+      "additionalProperties": false
+    },
+    "practice": {
+      "const": true,
+      "description": "各组至少三个双语互异条目，至少三个纯字母单词。"
+    },
+    "story": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "sections": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "icon": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "en": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "zh": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "question": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "answer": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "frame": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "image",
+                  "left",
+                  "top",
+                  "width",
+                  "height",
+                  "alt"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "image": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "left": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "top": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "width": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "height": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "alt": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "icon",
+              "en",
+              "zh",
+              "question",
+              "answer"
+            ]
+          }
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "count": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 1000
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "count"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "track",
+        "label",
+        "sections",
+        "groups"
+      ]
+    },
+    "roundSize": {
+      "const": 10,
+      "description": "十题模式，省略时每轮三题"
+    },
+    "cover": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "alt": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "scenes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "word": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "x": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "en": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "zh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "prompt": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "word",
+                    "x",
+                    "y",
+                    "en",
+                    "zh"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "name",
+              "items"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "image",
+        "alt",
+        "scenes"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "title",
+    "subtitle",
+    "words",
+    "phrases",
+    "sentences"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "card": {
+      "type": "object",
+      "properties": {
+        "en": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "zh": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "en",
+        "zh",
+        "icon"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
+;
+function check(rule,value,path){
+  const fail=()=>{throw Error('数据格式错误 '+path)}
+  if(rule.$ref) return check(schema.$defs.card,value,path)
+  if('const' in rule){if(value!==rule.const) fail();return}
+  if(rule.type==='number'){
+    if(!Number.isFinite(value)||value<rule.minimum||value>rule.maximum) fail()
+  }else if(rule.type==='string'){
+    if(typeof value!=='string'||!new RegExp(rule.pattern).test(value)) fail()
+  }else if(rule.type==='array'){
+    if(!Array.isArray(value)||value.length<rule.minItems) fail()
+    value.forEach((item,i)=>check(rule.items,item,path+'['+i+']'))
+  }else if(rule.type==='object'){
+    if(!value||typeof value!=='object'||Array.isArray(value)) fail()
+    for(const key of Object.keys(value)) if(!Object.hasOwn(rule.properties,key)) fail()
+    for(const key of new Set([...rule.required,...Object.keys(value)])) check(rule.properties[key],value[key],path+'.'+key)
+  }else fail()
+}
