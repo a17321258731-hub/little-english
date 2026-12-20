@@ -237,6 +237,35 @@ const schema={
               "count"
             ]
           }
+        },
+        "clips": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              }
+            },
+            "required": [
+              "en",
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "additionalProperties": false,
@@ -370,6 +399,12 @@ const schema={
 ;
 function check(rule,value,path){
   const fail=()=>{throw Error('数据格式错误 '+path)}
+  if(rule===schema && Array.isArray(value?.story?.clips)){
+    const texts=new Set([value.words,value.phrases,value.sentences].flat().map(c=>c?.en))
+    for(const clip of value.story.clips){
+      if(!clip||!texts.delete(clip.en)||!(clip.start<clip.end)) fail()
+    }
+  }
   if(rule.$ref) return check(schema.$defs.card,value,path)
   if('const' in rule){if(value!==rule.const) fail();return}
   if(rule.type==='number'){

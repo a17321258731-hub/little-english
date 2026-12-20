@@ -239,17 +239,40 @@ let voices = [], active = null, group = lesson.cover?coverIndex:lesson.story?sto
 const message = text => $('#status').textContent = text
 const supported = synth && window.SpeechSynthesisUtterance
 const missing = '没有找到英语声音。请检查设备的英语语音包，再刷新页面。'
+const speed=$('#speed')
+const prefsKey='little-english.voice.v1'
+let preferred=''
+try{
+  const prefs=JSON.parse(localStorage.getItem(prefsKey))
+  if(prefs?.voice) preferred=prefs.voice
+  if(['.65','.82','1'].includes(prefs?.rate)) speed.value=prefs.rate
+}catch{}
+function saveSound(){
+  try{localStorage.setItem(prefsKey,JSON.stringify({voice:preferred,rate:speed.value}))}catch{}
+}
+voice.onchange=()=>{preferred=voice.value;saveSound()}
+speed.onchange=saveSound
+const effects=/^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Jester|Organ|Whisper|Zarvox|Trinoids|Junior|Superstar|Kathy|Ralph|Bruce|Hysterical|Deranged|Princess|Pipe Organ)(?:$|[ (])/i
 function loadVoices(){
-  const previous = voice.value
-  const rank = v => /^en-US$/i.test(v.lang)?0:/^en-GB$/i.test(v.lang)?1:2
-  voices = supported ? synth.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang)).sort((a,b)=>rank(a)-rank(b)) : []
-  voice.replaceChildren(...voices.map(v=>new Option(v.lang+' · '+v.name,v.voiceURI||v.name)))
+  const rank=v=>(/^en[-_]GB$/i.test(v.lang)?0:/^en[-_]US$/i.test(v.lang)?3:6)
+    +(/premium|高级/i.test(v.name)?0:/enhanced|natural|增强|自然/i.test(v.name)?1:2)
+  const all=supported?synth.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang)):[]
+  const normal=all.filter(v=>!effects.test(v.name))
+  const key=v=>v.voiceURI||v.lang+'|'+v.name
+  voices=[...new Map((normal.length?normal:all).map(v=>[key(v),v])).values()].sort((a,b)=>rank(a)-rank(b))
+  const labels=new Map()
+  voice.replaceChildren(...voices.map(v=>{
+    const label=v.lang+' · '+v.name
+    const n=(labels.get(label)||0)+1
+    labels.set(label,n)
+    return new Option(label+(n>1?' ('+n+')':''),key(v))
+  }))
   if(voices.length){
-    if(voices.some(v=>(v.voiceURI||v.name)===previous)) voice.value=previous
-    message('')
+    if(voices.some(v=>key(v)===preferred)) voice.value=preferred
+    message(normal.length?'':'仅找到特殊音色，请安装常规英语语音。')
   }else{
     voice.add(new Option('暂无英语声音'))
-    message(supported?missing:'浏览器不支持朗读，请使用 Chrome 或 Edge。')
+    message(supported?missing:'浏览器不支持朗读，请换用支持语音的浏览器。')
   }
   voice.disabled = !voices.length
 }
@@ -260,7 +283,52 @@ function playing(button,on){
     button.setAttribute('aria-busy',String(on))
   }else button.lastChild.textContent=on?'朗读中…':'听一听'
 }
+// Decode once, without moving the story player's playhead.
+let clipContext, decoded, currentClip
+function stopClip(){
+  const old=currentClip
+  currentClip=null
+  if(!old) return
+  old.button.textContent='听原声'
+  if(old.source) old.source.stop()
+}
+async function playClip(clip,button){
+  stop()
+  const request=currentClip={button}
+  button.textContent='准备中…'
+  message('')
+  try{
+    clipContext??=new (window.AudioContext||window.webkitAudioContext)()
+    await clipContext.resume()
+    if(currentClip!==request)return
+    if(!decoded){
+      const raw=atob($('#original').src.split(',')[1])
+      const bytes=new Uint8Array(raw.length)
+      for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i)
+      decoded=clipContext.decodeAudioData(bytes.buffer).catch(error=>{decoded=null;throw error})
+    }
+    const buffer=await decoded
+    if(currentClip!==request)return
+    if(clip.end>buffer.duration) throw Error()
+    const source=clipContext.createBufferSource()
+    source.buffer=buffer
+    source.connect(clipContext.destination)
+    source.onended=()=>{
+      if(currentClip===request){currentClip=null;button.textContent='听原声'}
+    }
+    source.start(0,clip.start,clip.end-clip.start)
+    request.source=source
+    button.textContent='停止原声'
+  }catch{
+    if(currentClip===request){
+      stopClip()
+      message('原声播放失败，请点“听一听”使用设备朗读。')
+    }
+  }
+}
+window.addEventListener('pagehide',()=>stop())
 function stop(keepMusic=false){
+  stopClip()
   if(lesson.story&&!keepMusic) $("#original").pause()
   const old=active
   active=null
@@ -386,6 +454,14 @@ function render(){
     reveal(false)
     face.onclick=()=>reveal(face.getAttribute('aria-expanded')==='false')
     button.onclick=()=>play(card,button)
+    const clip=lesson.story?.clips?.find(item=>item.en===card.en)
+    if(clip){
+      const original=document.createElement('button')
+      original.className='clip'
+      original.textContent='听原声'
+      original.onclick=()=>currentClip?.button===original?stopClip():playClip(clip,original)
+      box.append(original)
+    }
     return box
   }))
 }
