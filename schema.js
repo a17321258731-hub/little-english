@@ -257,6 +257,10 @@ const schema={
                 "type": "number",
                 "minimum": 0,
                 "maximum": 3600
+              },
+              "context": {
+                "type": "string",
+                "pattern": "\\S"
               }
             },
             "required": [
@@ -403,6 +407,7 @@ function check(rule,value,path){
     const texts=new Set([value.words,value.phrases,value.sentences].flat().map(c=>c?.en))
     for(const clip of value.story.clips){
       if(!clip||!texts.delete(clip.en)||!(clip.start<clip.end)) fail()
+      if(clip.context&&!value.story.sections?.some(s=>s.en?.includes(clip.context)))fail()
     }
   }
   if(rule.$ref) return check(schema.$defs.card,value,path)

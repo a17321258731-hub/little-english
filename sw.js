@@ -1,4 +1,4 @@
-importScripts('./assets.js?v=7.1')
+importScripts('./assets.js?v=7.2')
 files.push('assets.js')
 const name='english-shell-'+version
 self.addEventListener('install',event=>event.waitUntil((async()=>{

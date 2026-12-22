@@ -281,7 +281,10 @@ loadVoices()
 function playing(button,on){
   if(button.closest('.example')){
     button.setAttribute('aria-busy',String(on))
-  }else button.lastChild.textContent=on?'朗读中…':'听一听'
+  }else{
+    if(on)button.dataset.idle=button.lastChild.textContent
+    button.lastChild.textContent=on?'朗读中…':button.dataset.idle||'听一听'
+  }
 }
 // Decode once, without moving the story player's playhead.
 let clipContext, decoded, currentClip
@@ -289,13 +292,41 @@ function stopClip(){
   const old=currentClip
   currentClip=null
   if(!old) return
-  old.button.textContent='听原声'
+  old.reset()
   if(old.source) old.source.stop()
 }
-async function playClip(clip,button){
+function recording(card){
+  return lesson.story?.clips?.find(c=>c.en===card.en)
+}
+function appendOriginal(box,card,before=null){
+  const clip=recording(card)
+  if(!clip)return
+  const b=document.createElement('button')
+  b.className='clip'
+  b.textContent=clip.context?'听课文原句':'听原声'
+  b.onclick=()=>currentClip?.button===b?stopClip():playClip(clip,b)
+  box.insertBefore(b,before)
+  if(clip.context){
+    const note=document.createElement('small')
+    note.className='excerpt'
+    note.lang='en'
+    note.textContent=clip.context
+    note.hidden=true
+    b.addEventListener('click',()=>{note.hidden=false})
+    box.insertBefore(note,before)
+  }
+}
+async function playClip(clip,button,finished){
   stop()
-  const request=currentClip={button}
-  button.textContent='准备中…'
+  const label=button.textContent
+  const preserve=button.closest('.example')
+  const reset=()=>{
+    if(!preserve)button.textContent=label
+    button.removeAttribute('aria-busy')
+  }
+  const request=currentClip={button,clip,reset}
+  button.setAttribute('aria-busy','true')
+  if(!preserve)button.textContent='准备中…'
   message('')
   try{
     clipContext??=new (window.AudioContext||window.webkitAudioContext)()
@@ -314,15 +345,16 @@ async function playClip(clip,button){
     source.buffer=buffer
     source.connect(clipContext.destination)
     source.onended=()=>{
-      if(currentClip===request){currentClip=null;button.textContent='听原声'}
+      if(currentClip===request){currentClip=null;reset();finished?.()}
     }
     source.start(0,clip.start,clip.end-clip.start)
     request.source=source
-    button.textContent='停止原声'
+    if(!preserve)button.textContent=button.classList.contains('clip')?'停止原声':'播放中…'
   }catch{
     if(currentClip===request){
       stopClip()
-      message('原声播放失败，请点“听一听”使用设备朗读。')
+      message('原声播放失败。请重试，或选择设备朗读。')
+      if(!button.classList.contains('clip')){button.dataset.device='1';if(!preserve)button.textContent='设备朗读'}
     }
   }
 }
@@ -339,6 +371,11 @@ function stop(keepMusic=false){
   }
 }
 function play(card,button,finished){
+  const clip=recording(card)
+  if(clip&&!clip.context&&!button.dataset.device)return playClip(clip,button,finished)
+  speakDevice(card,button,finished)
+}
+function speakDevice(card,button,finished){
   stop()
   if(!voices.length) loadVoices()
   if(!voices.length) return
@@ -453,15 +490,9 @@ function render(){
     }
     reveal(false)
     face.onclick=()=>reveal(face.getAttribute('aria-expanded')==='false')
-    button.onclick=()=>play(card,button)
-    const clip=lesson.story?.clips?.find(item=>item.en===card.en)
-    if(clip){
-      const original=document.createElement('button')
-      original.className='clip'
-      original.textContent='听原声'
-      original.onclick=()=>currentClip?.button===original?stopClip():playClip(clip,original)
-      box.append(original)
-    }
+    if(recording(card)) button.lastChild.textContent='设备朗读'
+    button.onclick=()=>speakDevice(card,button)
+    appendOriginal(box,card,button)
     return box
   }))
 }
@@ -520,6 +551,7 @@ function startRound(activity,reviewQuestions){
   const reviewing=!!reviewQuestions
   const questions=reviewQuestions??makeRound(activity)
   const root=$('#cards')
+  const missed=[]
   let index=0, score=0
   function draw(){
     stop()
@@ -535,16 +567,25 @@ function startRound(activity,reviewQuestions){
       return b
     }
     if(index===questions.length){
-      heading.textContent='完成啦！'
+      const perfect=score===questions.length
+      heading.textContent=perfect?'你真棒！':'完成啦！'
       task.textContent='首次独立答对 '+score+' / '+questions.length+' 题'
-      reply.textContent=score===questions.length?'全部答对！换一项试试吧。':'本轮完成了，再来一次吧！'
-      if(reviewing){
-        const due=dueItems().length, first=sortedItems()[0]
-        reply.textContent=due?'今天还有 '+due+' 题可以练习。':first?'今天复习完成！下次复习 '+first.due:'复习完成，错题本已清空！'
-        button(actions,'advance',due?'继续复习':'返回练习',due?reviewRound:practiceMenu)
+      if(perfect){
+        const thumb=document.createElement('div')
+        thumb.className='thumb'
+        thumb.textContent='👍'
+        heading.before(thumb)
+        reply.textContent='全部答对啦！'
       }else{
-        button(actions,'advance','再来一轮',()=>startRound(activity))
+        reply.textContent='本轮有 '+missed.length+' 题答错过或用过提示。'
+        button(actions,'roundBook','查看本轮错题',()=>showBook('round',missed))
       }
+      const due=dueItems().length
+      if(reviewing&&perfect&&!due){
+        const first=sortedItems()[0]
+        reply.textContent+=first?' 下次复习 '+first.due:' 错题本已清空！'
+      }
+      button(actions,'advance',due?'查看今日复习（'+due+'）':'返回练习',due?()=>showBook('due'):practiceMenu)
       heading.focus()
       return
     }
@@ -556,6 +597,7 @@ function startRound(activity,reviewQuestions){
     let independent=true, done=false
     $('.counter b').textContent=(reviewing?'复习 · ':'')+activities[mode][1]+' · '+(index+1)+' / '+questions.length
     heading.textContent=listening?'听完后，选出中文意思':spelling?card.zh:card[reverse?'zh':'en']
+    if(listening&&recording(card)?.context)heading.textContent='听课文原句，选出相关词组的意思'
     heading.lang=mode===2&&!reverse?'en':'zh-CN'
     function judge(correct){
       if(done) return
@@ -573,14 +615,19 @@ function startRound(activity,reviewQuestions){
       }
       task.querySelectorAll('button,input').forEach(el=>el.disabled=true)
       reply.textContent='答对啦！ '+card.en+' · '+card.zh
-      if(!independent) reply.textContent+=' · 已加入今日复习'
+      if(!independent){missed.push(reviewItems.get(question.id));reply.textContent+=' · 已加入今日复习'}
       else if(reviewing){
         const next=reviewItems.get(question.id)
         reply.textContent+=next?' · 下次复习 '+next.due:' · 已完成全部复习'
       }
       reply.className='right'
       actions.replaceChildren()
-      const replay=button(actions,'replay','听一听',()=>play(card,replay))
+      const clip=recording(card)
+      const replay=button(actions,'replay',clip?.context?'听课文原句':'再听一遍',()=>{
+        if(clip&&!replay.dataset.device)playClip(clip,replay)
+        else play(card,replay)
+      })
+      if(clip?.context)reply.textContent+=' · 原句选段 '+clip.context
       button(actions,'advance',index===questions.length-1?'看结果':'下一题 →',()=>{index++;draw()}).focus()
     }
     if(spelling){
@@ -592,12 +639,12 @@ function startRound(activity,reviewQuestions){
         judge(input.value.trim().toLowerCase()===card.en.toLowerCase())
         if(!done) input.focus()
       }
-      const hint=button(actions,'clue','给我提示',()=>{
+      const sound=button(actions,'spellSound','再听一遍',()=>play(card,sound))
+      button(actions,'clue','提示首字母',()=>{
         if(independent) recordAttempt(question,'hint',reviewing)
         independent=false
-        reply.textContent='首字母是 '+card.en[0]+'，共有 '+card.en.length+' 个字母。'
-        hint.textContent='看拼写'
-        hint.onclick=()=>{reply.textContent='读一读，再拼一次：'+card.en;input.focus()}
+        reply.textContent='首字母是 '+card.en[0]
+        play(card,sound)
         input.focus()
       })
       input.focus()
@@ -605,13 +652,19 @@ function startRound(activity,reviewQuestions){
       const choices=document.createElement('div')
       choices.className='choices'
       if(listening){
-        const listen=button(task,'listen','听一听',()=>play(card,listen,()=>{
-          choices.querySelectorAll('button').forEach(b=>b.disabled=false)
-        }))
+        const listen=button(task,'listen',recording(card)?'听原声':'听一听',()=>{
+          const unlock=()=>{
+            if(!done)choices.querySelectorAll('button').forEach(b=>{if(!b.dataset.tried)b.disabled=false})
+          }
+          const clip=recording(card)
+          if(clip&&!listen.dataset.device)playClip(clip,listen,unlock)
+          else play(card,listen,unlock)
+        })
       }
       task.append(choices)
       options.forEach(item=>{
         const choice=button(choices,'',item[key],()=>{
+          choice.dataset.tried='1'
           choice.disabled=true
           judge(item===card)
         })
@@ -697,8 +750,13 @@ function reviewPanel(root){
   const due=dueItems(), first=sortedItems()[0]
   panel.querySelector('strong').textContent='今日复习 · '+due.length+' 题'
   panel.querySelector('.schedule').textContent=due.length?'每次最多练 '+roundSize+' 题':first?'下次复习 '+first.due:'答错或用过提示的题会收在这里'
-  panel.querySelector('#book').onclick=showBook
+  panel.querySelector('#book').onclick=()=>showBook()
   if(due.length){
+    const view=document.createElement('button')
+    view.id='dueList'
+    view.textContent='查看这 '+due.length+' 题'
+    view.onclick=()=>showBook('due')
+    panel.append(view)
     const start=document.createElement('button')
     start.id='reviewNow'
     start.textContent='开始复习 →'
@@ -707,7 +765,10 @@ function reviewPanel(root){
   }
   root.append(panel)
 }
-function showBook(){
+let bookView='all',roundItems=[]
+function showBook(view='all',items=[]){
+  bookView=view
+  roundItems=items
   stop()
   const root=$('#cards')
   root.replaceChildren()
@@ -716,9 +777,12 @@ function showBook(){
   $('#book').onclick=practiceMenu
   const list=document.createElement('article')
   list.className='bookList'
-  list.innerHTML='<h2>我的错题本</h2>'
-  if(!reviewItems.size) list.append('现在没有要复习的题。')
-  for(const item of sortedItems()){
+  const entries=view==='round'?items:view==='due'?dueItems():sortedItems()
+  list.innerHTML='<h2 tabindex="-1"></h2>'
+  list.firstChild.textContent=(view==='round'?'本轮错题和提示':view==='due'?'今日待复习':'我的错题本')+' · '+entries.length+' 题'
+  if(!entries.length) list.append('现在没有要复习的题。')
+  if(view==='due') $('#dueList')?.remove()
+  for(const item of entries){
     const {card,mode}=reviewBank.get(item.id)
     const row=document.createElement('details')
     const summary=document.createElement('summary')
@@ -727,16 +791,20 @@ function showBook(){
     text.lang='en'
     text.textContent=card.en
     const audio=document.createElement('button')
-    audio.textContent='听一听'
-    audio.onclick=()=>play(card,audio)
-    row.append(summary,text,audio)
+    audio.textContent=recording(card)?'设备朗读':'听一听'
+    audio.onclick=()=>speakDevice(card,audio)
+    row.open=view!=='all'
+    row.append(summary,text)
+    appendOriginal(row,card)
+    row.append(audio)
     list.append(row)
   }
   root.append(list)
+  list.firstChild.focus()
 }
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden && $('#book')){
-    if($('.bookList')) showBook()
+    if($('.bookList')) showBook(bookView,roundItems)
     else practiceMenu()
   }
 })
@@ -809,7 +877,7 @@ family.onclick=()=>{
 function showProgress(){
   panel.innerHTML=`<div class="counter"><h2>学习记录</h2><button id="dismiss">关闭</button></div>
     <b id="course"></b><div class="metrics"></div>
-    <h3>各项练习</h3><div id="skills"></div>
+    <div id="dueDetails" hidden></div><h3>各项练习</h3><div id="skills"></div>
     <p>每题只记第一次作答。用提示或答错后改对，不计入独立答对。覆盖数按不同题目计算。</p>
     <details><summary>按日期查看</summary><div id="history"></div></details>
     <h3>备份与跨课对照</h3>
@@ -828,6 +896,23 @@ function showProgress(){
   for(const [name,value] of [['练习天数',stats.days.length],['累计答题',stats.total],['独立答对率',stats.rate],['今日待复习',stats.due]]){
     const box=line($('.metrics'),name)
     line(box,String(value),'strong')
+    if(name==='今日待复习'&&value){
+      const toggle=line(box,'查看明细','button')
+      toggle.id='showDue'
+      const details=$('#dueDetails')
+      toggle.setAttribute('aria-expanded','false')
+      toggle.setAttribute('aria-controls','dueDetails')
+      box.onclick=()=>{
+        details.hidden=!details.hidden
+        toggle.setAttribute('aria-expanded',String(!details.hidden))
+        toggle.textContent=details.hidden?'查看明细':'收起明细'
+        details.replaceChildren()
+        if(!details.hidden) for(const item of dueItems()){
+          const {mode,card}=reviewBank.get(item.id)
+          line(details,[activities[mode][1],card.en,card.zh,item.reason==='hint'?'用过提示':'答错过'].join(' · '))
+        }
+      }
+    }
   }
   activities.forEach(([,title],index)=>{
     const match=id=>reviewBank.get(id).mode===index
@@ -844,7 +929,7 @@ function showProgress(){
     bar.setAttribute('aria-label',title+'覆盖数')
     row.append(bar)
   })
-  const suggestion=stats.due?'建议先到“练一练”复习今天到期的题。':
+  const suggestion=stats.due?'点“今日待复习”看明细，去“练一练”开始复习。':
     stats.total?'建议从覆盖数较少的练习中选一项，再练 '+roundSize+' 题。':'先到“练一练”完成一轮，再来查看记录。'
   const tip=document.createElement('p')
   tip.textContent=suggestion
