@@ -401,13 +401,363 @@ const schema={
   }
 }
 ;
+const studySchema={
+  "type": "object",
+  "properties": {
+    "shelfFrame": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+\\.jpg$"
+        },
+        "left": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 740
+        },
+        "top": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1300
+        },
+        "width": {
+          "type": "number",
+          "minimum": 120,
+          "maximum": 740
+        },
+        "height": {
+          "type": "number",
+          "minimum": 60,
+          "maximum": 740
+        }
+      },
+      "required": [
+        "image",
+        "left",
+        "top",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "openPage": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "openMovie": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3600
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600
+          },
+          "image": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "video": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "title": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "guide": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "movie": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "points": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "en": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "zh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "part": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "reading": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "number",
+          "image",
+          "title",
+          "guide",
+          "points"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "properties": {
+            "en": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "start": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3600
+            },
+            "end": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3600
+            },
+            "times": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              }
+            }
+          },
+          "required": [
+            "en",
+            "start",
+            "end",
+            "times"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "mainName": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "readings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "track": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+\\.mp3$"
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "icon": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "en": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "zh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "question": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "answer": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "frame": {
+                  "type": "object",
+                  "required": [
+                    "start",
+                    "image",
+                    "left",
+                    "top",
+                    "width",
+                    "height",
+                    "alt"
+                  ],
+                  "properties": {
+                    "start": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "image": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "left": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "top": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "width": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 10000
+                    },
+                    "height": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 10000
+                    },
+                    "alt": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "icon",
+                "en",
+                "zh",
+                "question",
+                "answer"
+              ]
+            }
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "en": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "start": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "end": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600
+                  },
+                  "times": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 3600
+                    }
+                  }
+                },
+                "required": [
+                  "en",
+                  "start",
+                  "end",
+                  "times"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "required": [
+          "name",
+          "track",
+          "sections",
+          "lines"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "openPage",
+    "openMovie",
+    "pages",
+    "lines"
+  ],
+  "additionalProperties": false
+}
+;
 function check(rule,value,path){
   const fail=()=>{throw Error('数据格式错误 '+path)}
   if(rule===schema && Array.isArray(value?.story?.clips)){
-    const texts=new Set([value.words,value.phrases,value.sentences].flat().map(c=>c?.en))
+    const cards=[value.words,value.phrases,value.sentences].flat()
+    const texts=new Set(cards.map(c=>c?.en))
+    if(texts.size!==cards.length)throw Error('原声匹配需要跨组唯一的英文内容')
     for(const clip of value.story.clips){
       if(!clip||!texts.delete(clip.en)||!(clip.start<clip.end)) fail()
-      if(clip.context&&!value.story.sections?.some(s=>s.en?.includes(clip.context)))fail()
+      if('context' in clip&&(!clip.context?.trim()||!value.story.sections?.some(s=>s.en?.includes(clip.context))))fail()
     }
   }
   if(rule.$ref) return check(schema.$defs.card,value,path)

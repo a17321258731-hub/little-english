@@ -47,6 +47,7 @@ function playOriginal(){
 function startStory(){
   const audio=$('#original')
   if(audio.ended) audio.currentTime=0
+  if(studyUI)studyUI.resume()
   syncStory()
   playOriginal()
 }
@@ -79,6 +80,7 @@ function displayPart(index){
   photo.style.top=(-100*frame.top/frame.height)+'%'
   viewport.replaceChildren(photo)
   $('#listenPart').textContent='↻ 重听本段'
+  studyUI?.paint(index)
 }
 function readStory(){
   const sections=lesson.story.sections
@@ -101,6 +103,7 @@ function readStory(){
   function turn(n){
     displayPart(n)
     if(timed){
+      if(studyUI)return studyUI.jump(n)
       $('#original').currentTime=sections[n].frame.start
       playOriginal()
     }
@@ -149,6 +152,7 @@ function showCover(){
   </article>`
   const img=$('#coverArt').content.firstElementChild.cloneNode(true)
   img.alt=lesson.cover.alt
+  $('.artwork').style.setProperty('--panorama-width',scenes.length*100+'%')
   $('.artwork').append(img)
   function make(parent,label,action){
     const btn=document.createElement('button')
@@ -175,7 +179,7 @@ function showCover(){
     coverWord=j
     const scene=scenes[i],entry=scene.items[j]
     const card=lesson.words.find(w=>w.en===entry.word)
-    $('.artwork').style.setProperty('--shift',(-i*100/3)+'%')
+    $('.artwork').style.setProperty('--shift',(-i*100/scenes.length)+'%')
     Array.from($('.chapterBar').children).forEach((btn,k)=>btn.setAttribute('aria-pressed',i===k))
     document.querySelectorAll('.artwork button').forEach(btn=>{
       const here=Number(btn.dataset.scene)===i
@@ -199,7 +203,8 @@ function showCover(){
     const more=j+1<scene.items.length, final=!more&&i===scenes.length-1
     $('#goNext').textContent=final?'听故事 →':more?'下一个 →':'下一幕 →'
     $('#goNext').onclick=()=>{
-      if(final) $('#storyTab').click()
+      if(final&&studyUI) studyUI.changeReading(0,0,true)
+      else if(final) $('#storyTab').click()
       else select(more?i:i+1,more?j+1:0,true)
     }
     if(speak) $('#wordSound').click()
@@ -209,6 +214,7 @@ function showCover(){
 'use strict'
 const $ = selector => document.querySelector(selector)
 const lesson = JSON.parse($('#data').textContent)
+let studyUI
 const modules = ['words','phrases','sentences']
 if(lesson.scene){
   const tab=document.createElement('button')
@@ -333,10 +339,7 @@ async function playClip(clip,button,finished){
     await clipContext.resume()
     if(currentClip!==request)return
     if(!decoded){
-      const raw=atob($('#original').src.split(',')[1])
-      const bytes=new Uint8Array(raw.length)
-      for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i)
-      decoded=clipContext.decodeAudioData(bytes.buffer).catch(error=>{decoded=null;throw error})
+      decoded=audioBytes(course).then(bytes=>clipContext.decodeAudioData(bytes)).catch(error=>{decoded=null;throw error})
     }
     const buffer=await decoded
     if(currentClip!==request)return
@@ -347,7 +350,9 @@ async function playClip(clip,button,finished){
     source.onended=()=>{
       if(currentClip===request){currentClip=null;reset();finished?.()}
     }
-    source.start(0,clip.start,clip.end-clip.start)
+    const stamp=clipContext.currentTime
+    source.start(stamp,clip.start,clip.end-clip.start)
+    studyUI?.trackClip(request,stamp)
     request.source=source
     if(!preserve)button.textContent=button.classList.contains('clip')?'停止原声':'播放中…'
   }catch{
@@ -360,6 +365,7 @@ async function playClip(clip,button,finished){
 }
 window.addEventListener('pagehide',()=>stop())
 function stop(keepMusic=false){
+  studyUI?.stop(keepMusic)
   stopClip()
   if(lesson.story&&!keepMusic) $("#original").pause()
   const old=active
@@ -383,6 +389,7 @@ function speakDevice(card,button,finished){
   const failure='播放失败，请换一个英语声音，检查网络和音量后重试。'
   try{
     const u=new SpeechSynthesisUtterance(card.en)
+    if(studyUI)u.onboundary=e=>{if(active?.u===u)studyUI.spoken(button,card,e.charIndex)}
     u.voice=voices[voice.selectedIndex]
     u.lang=u.voice.lang
     u.rate=Number($('#speed').value)
@@ -400,6 +407,7 @@ function speakDevice(card,button,finished){
       clearTimeout(active.timer)
       active=null
       playing(button,false)
+      studyUI?.clearCard()
       finished?.()
     }
     u.onerror=()=>{
@@ -466,6 +474,7 @@ function render(){
   $('#switch').textContent=chinese?'⇄ 英文优先':'⇄ 中文优先'
   $('#cards').classList.toggle('scene',!!lesson.scene&&group===3)
   $('section').classList.toggle('compact',group===3||practicing)
+  if(studyUI?.render(group))return
   if(opening) return showCover()
   if(reading) return readStory()
   if(practicing) return practiceMenu()
@@ -478,8 +487,9 @@ function render(){
     const box=document.createElement('article')
     box.innerHTML='<button class="face"><i aria-hidden="true"></i><strong></strong><span class="answer"></span></button><button class="play"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6 M19 6q6 6 0 12"/></svg>听一听</button>'
     const face=box.firstChild, button=box.lastChild, answer=face.lastChild
-    if(card.icon==='blanket') face.firstChild.className='blanket'
-    else face.firstChild.textContent=card.icon
+    // Legacy named icons can contain the answer. Never show it in recall mode.
+    if(card.icon==='🧶') face.firstChild.className='plaid'
+    else if(!card.en.toLowerCase().includes(card.icon.toLowerCase())) face.firstChild.textContent=card.icon
     const label=face.querySelector('strong')
     label.textContent=chinese?card.zh:card.en
     label.lang=chinese?'zh-CN':'en'
@@ -490,7 +500,7 @@ function render(){
     }
     reveal(false)
     face.onclick=()=>reveal(face.getAttribute('aria-expanded')==='false')
-    if(recording(card)) button.lastChild.textContent='设备朗读'
+    if(recording(card)) button.lastChild.textContent=recording(card).context?'听卡片英文':'设备朗读'
     button.onclick=()=>speakDevice(card,button)
     appendOriginal(box,card,button)
     return box
@@ -627,7 +637,10 @@ function startRound(activity,reviewQuestions){
         if(clip&&!replay.dataset.device)playClip(clip,replay)
         else play(card,replay)
       })
-      if(clip?.context)reply.textContent+=' · 原句选段 '+clip.context
+      if(clip?.context){
+        reply.textContent+=' · 原句选段 '+clip.context
+        const exact=button(actions,'exactSound','听卡片英文',()=>speakDevice(card,exact))
+      }
       button(actions,'advance',index===questions.length-1?'看结果':'下一题 →',()=>{index++;draw()}).focus()
     }
     if(spelling){
@@ -652,7 +665,7 @@ function startRound(activity,reviewQuestions){
       const choices=document.createElement('div')
       choices.className='choices'
       if(listening){
-        const listen=button(task,'listen',recording(card)?'听原声':'听一听',()=>{
+        const listen=button(task,'listen',recording(card)?.context?'听课文原句':recording(card)?'听原声':'听一听',()=>{
           const unlock=()=>{
             if(!done)choices.querySelectorAll('button').forEach(b=>{if(!b.dataset.tried)b.disabled=false})
           }
@@ -678,7 +691,7 @@ function startRound(activity,reviewQuestions){
 }
 
 // Read Phase 4 reviews on first use. Keep the legacy key untouched.
-const reviewKey='english-review-v1:'+location.pathname+':'+course.id+':'+lesson.title
+const reviewKey='english-review-v1:'+location.pathname+':'+course.id+':'+(course.previousTitle||lesson.title)
 const intervals=[1,3,7]
 const reviewBank=new Map()
 for(const [kind,key] of modules.entries()){
@@ -839,7 +852,7 @@ function validateBackup(data,requireMatch=false){
     valid(Array.isArray(parts)&&parts.length===4&&[0,1,2].includes(parts[0])&&modules.includes(parts[1])&&
       parts.slice(2).every(t=>typeof t==='string'&&t.trim()))
   }
-  const match=data.title===lesson.title && [...bank].every(id=>reviewBank.has(id))
+  const match=(data.title===lesson.title||data.title===course.previousTitle) && [...bank].every(id=>reviewBank.has(id))
   if(requireMatch) valid(match)
   for(const a of data.attempts){
     valid(bank.has(a.id)&&date(a.date)&&['correct','hint','miss'].includes(a.result)&&typeof a.reviewing==='boolean')
@@ -980,7 +993,7 @@ function showProgress(){
       const match=validateBackup(data)
       const other=summarize(data)
       if(!match){
-        if(data.title===lesson.title) throw Error()
+        if((data.title===lesson.title||data.title===course.previousTitle)) throw Error()
         comparisons.set(data.title,other)
         compare()
         notice.textContent='已加入只读对照，刷新后移除。本课记录未改变。'
@@ -1010,5 +1023,334 @@ function showProgress(){
     }
   }
 }
+
+if(course.study){
+// Optional desktop reader. The story clock also drives read-along at slower speeds.
+;(()=>{
+  const info=JSON.parse($('#guideData').textContent)
+  let {lines}=info
+  const {pages}=info, story=$('#original'), nav=$('nav'), root=$('#cards')
+  const clipSrc=story.src
+  const readings=[{name:info.mainName,sections:lesson.story.sections,lines},...(info.readings||[])]
+  let current=0
+  $('#pages').append(...document.querySelectorAll('#localPages img'))
+  function changeReading(n,section=0,autoplay=false){
+    stop()
+    if(n!==current){
+      current=n
+      lines=readings[n].lines
+      lesson.story.sections=readings[n].sections
+      story.src=n?$('#localPages audio[data-track="'+n+'"]').src:clipSrc
+      story.defaultPlaybackRate=story.playbackRate=Number($('#tempo').value)
+    }
+    group=storyIndex
+    part=section
+    story.currentTime=toPart(section)
+    render()
+    if(autoplay)playOriginal()
+    else player.textContent='▶ 开始跟读'
+  }
+  const el=(parent,tag,cls,label)=>{
+    const node=document.createElement(tag)
+    if(cls)node.className=cls
+    if(label!=null)node.textContent=label
+    parent.append(node)
+    return node
+  }
+  function btn(parent,cls,label,run){
+    const button=el(parent,'button',cls,label)
+    button.onclick=run
+    return button
+  }
+  document.body.classList.add('study')
+  $('#storyTab').textContent='跟读课文'
+  const extra=(id,label)=>{
+    const k=tabs.length
+    const tab=btn(nav,'',label,()=>{group=k;render()})
+    tab.id=id
+    tabs.push(tab)
+    return k
+  }
+  const book=extra('bookTab','看课本'), movie=extra('movieTab','看动画')
+  let page=info.openPage, film=info.openMovie, limit=null, raf=0, clipFrame=0
+  let selectedLine=null, selectedWord=null, cardState=null
+  const toPart=n=>Math.max(lesson.story.sections[n].frame.start,lines[n][0].start-.15)
+  const player=btn($('#soundtrack'),'mainPlay','▶ 开始跟读',()=>{
+    if(!story.paused)return story.pause()
+    if(story.ended||story.currentTime>=lines.at(-1).at(-1).end)story.currentTime=0
+    resume()
+    playOriginal()
+  })
+  $('#soundtrack').prepend(player)
+  function resume(){
+    if(story.currentTime<toPart(0))story.currentTime=toPart(0)
+  }
+  // Cue the first spoken line on load, including the native audio controls.
+  const cue=()=>{if(!story.currentTime&&story.paused)resume()}
+  if(story.readyState>=1)cue()
+  else story.addEventListener('loadedmetadata',cue,{once:true})
+  function jump(n){
+    stop()
+    displayPart(n)
+    story.currentTime=toPart(n)
+    playOriginal()
+  }
+  function listen(i,j){
+    stop()
+    const line=lines[i][j]
+    limit={i,j,start:line.start,end:line.end}
+    story.currentTime=line.start
+    playOriginal()
+  }
+  function split(container,str){
+    const words=[]
+    container.replaceChildren()
+    let last=0
+    for(const m of str.matchAll(/[a-z]+(?:['’][a-z]+)*/gi)){
+      container.append(str.slice(last,m.index))
+      words.push(el(container,'span','syllable',m[0]))
+      last=m.index+m[0].length
+    }
+    container.append(str.slice(last))
+    return words
+  }
+  function paint(i){
+    if(readings.length>1&&!$('#readingPicker')){
+      const pick=el($('#passage'),'div','pageTabs')
+      pick.id='readingPicker'
+      $('#passage').prepend(pick)
+      readings.forEach((r,n)=>{
+        const b=btn(pick,'',r.name,()=>changeReading(n))
+        b.setAttribute('aria-pressed',n===current)
+      })
+    }
+    const text=$('#english')
+    selectedLine=selectedWord=null
+    text.replaceChildren()
+    lines[i].forEach((line,j)=>{
+      const row=btn(text,'line','',()=>listen(i,j))
+      row.setAttribute('aria-label','听这一句 '+line.en)
+      const label=el(row,'span','words')
+      split(label,line.en)
+    })
+    $('#listenPart').textContent='↻ 从这一格听'
+    $('.readTip').textContent='点英文句子，只听这一句。点「从这一格听」，故事会接着播放。'
+    if(!$('#followNote')){
+      const note=el($('#artSide'),'div','note','点右边的英文，听一句，跟一句。')
+      note.id='followNote'
+      const actions=el($('#artSide'),'div','storyLinks')
+      btn(actions,'','看整页',()=>{page=pages.find(p=>p.image===lesson.story.sections[part].frame.image)?.number??info.openPage;tabs[book].click()})
+      const linked=pages.find(p=>p.image===lesson.story.sections[i].frame.image&&p.video)
+      btn(actions,'',linked?'看动画':'单元视频',()=>{film=linked?.number??info.openMovie;tabs[movie].click()})
+    }
+    $('#followNote').textContent='点英文听单句，或按上方播放键连听。'
+    tick()
+  }
+  function highlight(t){
+    if(group!==storyIndex||!$('#passage'))return
+    const block=lines[part],index=block.findIndex(l=>t>=l.start&&t<l.end)
+    const line=index>=0?$('#english').children[index]:null
+    if(selectedLine!==line){
+      selectedLine?.classList.remove('now')
+      line?.classList.add('now')
+      selectedLine=line
+      if(line&&!story.paused){
+        const r=line.getBoundingClientRect()
+        if(r.bottom>innerHeight-8||r.top<(innerWidth<=700?$('#soundtrack').offsetHeight:0)+8)line.scrollIntoView({block:'center'})
+      }
+    }
+    let word=null
+    if(line){
+      const times=block[index].times,k=times.findLastIndex(time=>time<=t)
+      if(k>=0&&t-times[k]<1.13)word=line.querySelectorAll('.syllable')[k]
+    }
+    if(word!==selectedWord){
+      selectedWord?.classList.remove('lit')
+      word?.classList.add('lit')
+      selectedWord=word
+    }
+  }
+  function tick(){
+    const t=story.currentTime
+    if(limit&&t>=limit.end&&!story.seeking){
+      const last=limit;limit=null
+      story.pause()
+      highlight(last.end-.04)
+      if($('#followNote'))$('#followNote').textContent='轮到你啦！跟着读一遍。'
+      return
+    }
+    highlight(t)
+  }
+  function animate(){
+    cancelAnimationFrame(raf)
+    if(group!==storyIndex||story.paused)return
+    syncStory()
+    tick()
+    if(!story.paused)raf=requestAnimationFrame(animate)
+  }
+  story.addEventListener('play',()=>{
+    player.textContent='Ⅱ 暂停'
+    if($('#followNote'))$('#followNote').textContent=limit?'听完这句就停，轮到你读。':'跟着黄色单词读。'
+    animate()
+  })
+  story.addEventListener('pause',()=>{
+    cancelAnimationFrame(raf)
+    player.textContent=story.ended?'▶ 从头听':'▶ 继续听'
+  })
+  story.addEventListener('seeking',()=>{
+    if(limit&&(story.currentTime<limit.start-.02||story.currentTime>limit.end+.03))limit=null
+    tick()
+  })
+  story.addEventListener('timeupdate',tick)
+  story.addEventListener('seeked',tick)
+  story.addEventListener('ended',()=>{player.textContent='▶ 从头听'})
+  function clearCard(){
+    cancelAnimationFrame(clipFrame)
+    if(cardState){
+      const {target,txt}=cardState
+      if(target.isConnected)target.textContent=txt
+      cardState=null
+    }
+  }
+  function markCard(button,txt,k,context){
+    const a=button.closest('#cards article')
+    if(!a||!a.querySelector('.face'))return
+    const target=context?a.querySelector('.excerpt'):[...a.querySelectorAll('.face strong,.answer')].find(v=>v.textContent===txt)
+    if(!target||target.textContent!==txt)return
+    if(cardState?.target!==target){
+      clearCard()
+      cardState={target,txt,words:split(target,txt)}
+    }
+    cardState.words.forEach((w,i)=>w.classList.toggle('lit',i===k))
+  }
+  function trackClip(req,stamp){
+    const c=req.clip, txt=c.context||c.en
+    const times=info.lines.flat().flatMap(l=>l.times).filter(t=>t>=c.start-.065&&t<c.end-.06)
+    const tokens=txt.match(/[a-z]+(?:['’][a-z]+)*/gi)||[]
+    const step=()=>{
+      if(currentClip!==req)return clearCard()
+      const delta=clipContext.currentTime-stamp
+      const k=times.length===tokens.length?times.findLastIndex(t=>t<=c.start+delta):Math.floor(tokens.length*delta/(c.end-c.start))
+      markCard(req.button,txt,Math.max(0,k),c.context)
+      clipFrame=requestAnimationFrame(step)
+    }
+    step()
+  }
+  function spoken(button,card,pos){
+    const matches=[...card.en.matchAll(/[a-z]+(?:['’][a-z]+)*/gi)]
+    markCard(button,card.en,matches.findLastIndex(w=>w.index<=pos))
+  }
+  function stopOther(keep){
+    clearCard()
+    if(!keep)limit=null
+    const v=$('#cards video')
+    if(v&&!v.paused)v.pause()
+  }
+  function pageTabs(panel,isMovie){
+    const row=el(panel,'div','pageTabs')
+    pages.filter(p=>!isMovie||p.video).forEach(p=>{
+      const button=btn(row,'',isMovie?p.movie:'P.'+p.number,()=>{
+        if(isMovie)film=p.number
+        else page=p.number
+        render()
+      })
+      button.setAttribute('aria-pressed',p.number===(isMovie?film:page))
+    })
+  }
+  function showBook(panel){
+    pageTabs(panel,false)
+    const p=pages.find(v=>v.number===page)
+    const body=el(panel,'div','spread'), paper=el(body,'div','paper')
+    const pic=$('img[data-page="'+p.image+'"]').cloneNode()
+    pic.alt=p.title+' 第 '+p.number+' 页'
+    paper.append(pic)
+    const aside=el(body,'div','vocab')
+    el(aside,'small','','PAGE  '+p.number)
+    el(aside,'h2','',p.title)
+    el(aside,'p','',p.guide)
+    const display=el(aside,'div','pronounce')
+    const keys=el(aside,'div','wordButtons')
+    const choose=(j,sound)=>{
+      stop()
+      const word=p.points[j]
+      if(word.part){
+        changeReading(p.reading??0,word.part-1,true)
+        return
+      }
+      for(const row of [paper,keys]){
+        row.querySelectorAll('button').forEach((btn,k)=>btn.setAttribute('aria-pressed',j===k))
+      }
+      display.replaceChildren()
+      const en=btn(display,'','▶ '+word.en,()=>choose(j,true))
+      en.lang='en'
+      const hint=btn(display,'translation','看中文',()=>{hint.textContent=hint.textContent===word.zh?'看中文':word.zh})
+      if(sound){
+        const clip=recording(word)
+        if(clip&&!clip.context)playClip(clip,en)
+        else speakDevice(word,en)
+      }
+    }
+    p.points.forEach((v,j)=>{
+      const label=v.en||readings[p.reading??0].sections[v.part-1].name
+      const dot=btn(paper,'pin',j+1,()=>choose(j,true))
+      dot.style.left=v.x+'%';dot.style.top=v.y+'%'
+      dot.setAttribute('aria-label',label)
+      btn(keys,'',(j+1)+' · '+label,()=>choose(j,true))
+    })
+    if(p.points[0].part){display.hidden=true;keys.classList.add('parts')}
+    else choose(0,false)
+    const options=el(aside,'div','studyActions')
+    btn(options,'','放大原页',()=>{
+      stop()
+      const d=el(document.body,'dialog','zoomPage')
+      btn(d,'','× 关闭',()=>d.close())
+      const zoom=btn(d,'','放大',()=>{zoom.textContent=d.classList.toggle('zoomed')?'还原':'放大'})
+      d.append(pic.cloneNode())
+      d.onclose=()=>d.remove()
+      d.showModal()
+    })
+    if(p.video)btn(options,'mainPlay','▶ '+p.movie,()=>{film=page;tabs[movie].click()})
+    if(p.points[0].part)btn(options,'mainPlay','去跟读 →',()=>changeReading(p.reading??0,p.points[0].part-1,true))
+  }
+  function showMovie(panel){
+    pageTabs(panel,true)
+    const p=pages.find(v=>v.number===film)
+    const v=$('video[data-movie="'+film+'"]').cloneNode()
+    v.setAttribute('aria-label',p.movie)
+    v.preload='metadata'
+    v.onerror=()=>{if(v.isConnected)message('视频未能播放，请用支持 MP4 的 Chrome 或 Edge 打开。')}
+    panel.append(v)
+    const actions=el(panel,'div','studyActions')
+    btn(actions,'','看课本 P.'+film,()=>{page=film;tabs[book].click()})
+    const rate=el(actions,'select')
+    rate.setAttribute('aria-label','视频速度')
+    for(const n of [1,.85,.7])rate.add(new Option(n===1?'原速':n+' 倍',n))
+    rate.onchange=()=>v.playbackRate=Number(rate.value)
+    btn(actions,'mainPlay','去跟读 →',()=>changeReading(p.reading??0,0,true))
+  }
+  function extraView(k){
+    if(k!==book&&k!==movie)return false
+    $('.bar').hidden=true
+    root.classList.add('reading')
+    root.replaceChildren()
+    const panel=el(root,'article',k===book?'pagePanel':'moviePanel')
+    if(k===book)showBook(panel)
+    else showMovie(panel)
+    return true
+  }
+  studyUI={clipSrc,changeReading,jump,resume,paint,trackClip,spoken,clearCard,stop:stopOther,render:extraView}
+  group=storyIndex
+  render()
+})()
+
+
+}
+// The shelf can open the selected lesson directly at its own review or parent screen.
+const target=location.hash.split('/')[1]
+if(target==='due'||target==='book'){
+  $('#practice').click()
+  showBook(target==='due'?'due':'all')
+}else if(target==='family')$('#family').click()
+window.addEventListener('pagehide',()=>{stop();$('#cards video')?.pause()})
 
 }

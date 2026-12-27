@@ -1,27 +1,71 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f8f8ef">
+<meta name="theme-color" content="#f9f8ef">
+<meta name="apple-mobile-web-app-title" content="PU加油站">
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon180.png"><link rel="stylesheet" href="library.css">
-<title>小小英语屋</title></head>
+<title>PU加油站</title></head>
 <body>
-<header><strong><img width="42" height="42" src="icon180.png" alt="">小小英语屋 <small>v7.2</small></strong><span id="offline">正在检查离线功能</span></header>
+<header><strong><img width="46" height="46" src="icon180.png" alt="">PU加油站 <small>v8.0</small></strong>
+<span id="offline">正在检查离线功能</span>
+<button id="parent"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 7 0 0 1 16 0v2"/></svg>家长中心</button></header>
 <main>
-<div class="hero"><small>MY ENGLISH LIBRARY</small><h1>今天学哪一课？</h1>
-<p>选一本课本，听一听，再说一说。</p>
-<svg viewBox="0 0 350 200" aria-hidden="true">
-<circle fill="#ffca57" cx="210" cy="84" r="64"/>
-<path fill="#fff" d="M20 80q-2-21 21-21 18-43 49 0 22 0 24 21Z M242 58q-2-16 16-16 16-36 42 0 19 0 21 16Z"/>
-<path fill="#104d48" d="M40 95L165 126 298 95 283 190 169 200 53 184Z"/>
-<path fill="#fffbed" d="M48 80Q109 76 168 117Q211 78 294 78L278 169Q205 164 168 192Q105 161 60 166Z"/>
-<path fill="none" stroke="#c2dcd3" stroke-width="5" d="M168 117v73 M76 110q38 0 70 20 M80 129q33 1 64 19 M191 131q34-23 74-23 M191 149q34-22 68-21"/>
-<path fill="#ed785e" d="M227 86l-3 64 13-12 11 7 3-64Z"/>
-</svg></div>
-<div class="row"><h2>我的课程</h2><button id="import">＋ 导入课程</button><input type="file" accept=".json,application/json" hidden id="package"></div>
+<section class="hero">
+<svg class="sky" viewBox="0 0 560 256" aria-hidden="true">
+<defs>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#ffe772"/><stop offset="1" stop-color="#ffb02c"/></linearGradient>
+ <g id="star"><path fill="#fffdf0" d="M0-12Q2-2 10 0Q2 2 0 12Q-2 2-10 0Q-2-2 0-12"/></g>
+ <g id="cloud"><path fill="#fffef2" d="M0 0Q-3-15 17-17C25-50 67-47 73-25Q92-35 102-11Q120-13 122 0Z"/></g>
+</defs>
+<circle fill="#ffdc72" cx="450" cy="73" r="44"/>
+<use href="#cloud" transform="translate(446 108) scale(.93)"/>
+<use href="#cloud" transform="translate(65 68) scale(.67)" opacity=".85"/>
+<use href="#star" x="195" y="52"/><use href="#star" x="490" y="160"/><use href="#star" x="120" y="146"/>
+<path fill="none" stroke="#fff" stroke-dasharray="7 9" stroke-linecap="round" stroke-width="4" d="M-30 187C104 239 99 81 39 115S99 239 185 155"/>
+<path fill="#87d4bc" d="M15 256Q104 176 221 221Q339 148 433 202Q514 136 605 164V260Z"/>
+<path fill="#43af98" d="M127 256Q235 187 347 240Q454 172 560 213V260Z"/>
+<path fill="#23947f" d="M312 256Q451 230 560 180V260Z"/>
+<g transform="translate(286 130) rotate(-12)" stroke="#163f46" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+ <path fill="#fa734b" d="M-81 19Q-102-36-129-30L-138-29Q-145-25-128 24L-105 36Z"/>
+ <path fill="#ff8053" d="M12-1L-14-50Q-14-56 7-56L66-16Z"/>
+ <path fill="#ed6043" d="M-4-9Q-41-40-79-22L-71-14L-84-5Q-39-19-15 9Z"/>
+ <circle fill="#b46b3a" cx="-29" cy="-64" r="13"/><circle fill="#b46b3a" cx="31" cy="-64" r="13"/>
+ <circle fill="#f3a955" cy="-38" r="40"/>
+ <path fill="#b76636" d="M-40-40C-43-91 39-94 40-40Q1-53-40-40"/>
+ <g fill="#4a97a3"><rect x="-33" y="-66" width="30" height="19" rx="8"/><rect x="4" y="-66" width="30" height="19" rx="8"/></g>
+ <path stroke="white" stroke-width="3" d="M-24-54l5-7m34 7 5-7"/>
+ <ellipse fill="#ffdfa1" stroke="none" cx="6" cy="-22" rx="21" ry="14"/>
+ <path stroke-width="6" d="M-12-36v2m33-2v2"/><path d="M2-27h7l-4 3Z" fill="#163f46"/>
+ <path fill="none" stroke-width="2.8" d="M-1-20q6 6 12 0"/>
+ <path fill="#f6764b" d="M-31-12q30 10 65 0l4 15h-73Z"/>
+ <path fill="url(#gold)" d="M-134 17Q-129 6-84 6L34 3Q44-14 56-15L105-12Q127 16 99 48Q40 77-29 54L-127 28Q-136 25-134 17Z"/>
+ <path fill="#fff4cc" stroke="none" d="M-106 26Q8 49 108 22L103 34Q6 61-106 26"/>
+ <path fill="#ff7551" d="M91-13Q114 18 89 52L110 48Q139 19 112-9Z"/>
+ <path fill="#155d66" d="M124 12Q104-35 118-38Q129-43 128 15Q146 65 134 68Q124 70 124 12Z"/>
+ <circle fill="#ffba36" cx="124" cy="15" r="10"/>
+ <path fill="#ff7952" d="M-118 13L-161 6Q-171 9-161 16L-123 26Z"/>
+ <path fill="url(#gold)" d="M26 26Q46 27 38 41L-32 84Q-43 87-68 76Q-77 72-68 65L-13 28Z"/>
+ <path fill="#f87b49" d="M-49 52l34 22-18 10q-12 3-34-8-10-4-1-11Z"/>
+ <path stroke="none" fill="#fff" d="M63 3l5 11 13 1-10 8 3 12-11-7-11 7 3-12-10-8 13-1Z"/>
+</g>
+<use href="#cloud" transform="translate(403 268) scale(1.7)"/><use href="#cloud" transform="translate(95 262) scale(1.15)"/>
+</svg>
+<div class="welcome"><h1>今天学哪一课？</h1>
+<p>选一个单元，听一听，跟着读。</p>
+<div class="shortcuts">
+<button id="due"><svg viewBox="0 0 24 24"><path d="M4 9a9 9 0 1 1 1 8M4 4v6h6M12 7v5l3 2"/></svg>今日复习<b>0</b></button>
+<button id="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>错题本<b>0</b></button>
+</div></div></section>
+<div class="row"><h2>我的课程 <span id="count"></span></h2>
+<button id="import"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>导入课程</button>
+<input type="file" accept=".json,application/json" hidden id="package"></div>
 <div role="status" id="notice"></div>
 <div id="shelf"></div>
-<details><summary>家长指南 · 导入、离线与备份</summary>
-<p>首次联网打开后，先添加到主屏幕，再从桌面图标进入并导入课程。在“文件”中选择以 .course.json 结尾的文件。</p>
-<p>显示“离线程序已就绪”后，请开启飞行模式重新打开测试。原声在课程包里，点读依赖设备的英语语音。</p>
-<p>进入每课的“家长查看”可以导出或恢复学习记录。课程包和备份请另存到“文件”，系统清理网页数据后可能需要重新导入。</p></details>
-</main><script src="schema.js"></script><script src="store.js"></script><script src="assets.js"></script><script src="library.js"></script></body></html>
+</main>
+<dialog id="panel" aria-labelledby="heading"><div class="row"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div><div id="options"></div>
+<div id="guide"><h3>在 iPad 上使用</h3>
+<p>从 Safari 添加到主屏幕。请从主屏幕图标打开，然后导入保存在「我的 iPad」里的 .course.json 课程包。</p>
+<p>显示离线就绪后，打开飞行模式再进入课程，试播原声和视频。设备朗读需要本机有可用的英语语音。</p>
+<p>点上方课程进入「家长查看」，可导出或恢复记录。更新前请把记录和课程包另存到「文件」。请勿清除网站数据。</p></div>
+</dialog>
+<script src="schema.js"></script><script src="store.js"></script><script src="assets.js"></script><script src="library.js"></script></body></html>

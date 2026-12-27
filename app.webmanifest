@@ -1,12 +1,12 @@
 {
-  "name": "小小英语屋",
-  "short_name": "小小英语屋",
+  "name": "PU加油站",
+  "short_name": "PU加油站",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f8f8ef",
-  "theme_color": "#f8f8ef",
+  "background_color": "#f9f8ef",
+  "theme_color": "#075953",
   "icons": [
     {
       "src": "icon192.png",
