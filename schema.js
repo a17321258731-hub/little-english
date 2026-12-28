@@ -441,6 +441,71 @@ const studySchema={
       ],
       "additionalProperties": false
     },
+    "panels": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+\\.jpg$"
+      }
+    },
+    "supplement": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+\\.wav$"
+        },
+        "clips": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "en": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "start": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "end": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "context": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "times": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 3600
+                }
+              }
+            },
+            "required": [
+              "en",
+              "start",
+              "end",
+              "times"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "track",
+        "clips"
+      ],
+      "additionalProperties": false
+    },
     "openPage": {
       "type": "number",
       "minimum": 0,

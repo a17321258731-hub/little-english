@@ -1,6 +1,15 @@
 function validateStudy(data,info){
   if(!data.story||data.scene)throw Error('检查跟读课')
   check(studySchema,info,'study')
+  if(info.panels&&info.panels.length!==data.story.sections.length)throw Error('检查独立插图数量')
+  if(info.supplement){
+    const cards=new Set([...data.words,...data.phrases,...data.sentences,...info.pages.flatMap(p=>p.points)].map(c=>c.en))
+    for(const c of info.supplement.clips){
+      if(!cards.delete(c.en)||c.start>=c.end||c.times[0]<c.start||c.times.at(-1)>=c.end||
+         c.times.some((t,i)=>i&&t<=c.times[i-1])||
+         c.times.length!==(c.context||c.en).match(/[a-z]+(?:['’][a-z]+)*/gi)?.length)throw Error('检查补充原声 '+c.en)
+    }
+  }
   const readings=[{sections:data.story.sections,lines:info.lines},...(info.readings||[])]
   if(info.readings&&!info.mainName) throw Error('需要指定第一篇课文名')
   for(const {lines:rows,sections} of readings){
@@ -21,6 +30,8 @@ function validateStudy(data,info){
   const ids=new Set(info.pages.map(p=>p.number))
   if(ids.size!==info.pages.length||!ids.has(info.openPage)||!info.pages.some(p=>p.number===info.openMovie&&p.video))throw Error('检查教材页码')
   const files=new Set([data.story.track])
+  for(const image of info.panels||[])files.add(image)
+  if(info.supplement)files.add(info.supplement.track)
   if(data.cover)files.add(data.cover.image)
   for(const r of info.readings||[])files.add(r.track)
   for(const p of info.pages){
@@ -35,7 +46,7 @@ function validateStudy(data,info){
   for(const r of readings)for(const s of r.sections)if(!files.has(s.frame.image))throw Error('缺少图片')
   return files
 }
-const mime=file=>({jpg:'image/jpeg',mp3:'audio/mpeg',mp4:'video/mp4'})[file.slice(-3)]
+const mime=file=>({jpg:'image/jpeg',mp3:'audio/mpeg',mp4:'video/mp4',wav:'audio/wav'})[file.slice(-3)]
 function validate(c){
   const ensure=ok=>{if(!ok)throw Error('课程包格式不正确')}
   const study=c.format==='little-english-2'
@@ -53,7 +64,7 @@ function validate(c){
     ensure(!c.previousTitle||typeof c.previousTitle==='string')
     ensure(c.assets.length===needed.size)
     for(const a of c.assets){
-      ensure(needed.delete(a.file)&&/^[a-z0-9-]+\.(jpg|mp3|mp4)$/.test(a.file))
+      ensure(needed.delete(a.file)&&/^[a-z0-9-]+\.(jpg|mp3|mp4|wav)$/.test(a.file))
       const blob=c.media[a.file]
       ensure(blob instanceof Blob&&blob.type===mime(a.file)&&blob.size===a.size)
     }
@@ -97,7 +108,7 @@ const loadCourse=id=>transaction(false,store=>store.get(id))
 const titles=()=>transaction(false,(_,store)=>store.getAll())
 async function saveCourse(c){
   const {id,data:d,study}=c
-  const info={id,title:d.title,previousTitle:c.previousTitle,subtitle:d.subtitle,count:d.words.length,story:!!d.story,
+  const info={id,title:d.title,previousTitle:c.previousTitle,subtitle:d.subtitle,hasPanels:!!study?.panels,count:d.words.length,story:!!d.story,
     label:d.story?.label||'ENGLISH TIME',added:Date.now(),pages:study?.pages.length,movies:study?.pages.filter(p=>p.video).length}
   if(study){
     const frame=study.shelfFrame||d.story.sections[0].frame
@@ -137,7 +148,7 @@ async function unpack(file,progress){
   c.media={}
   let offset=end+1
   for(const [i,a] of c.assets.entries()){
-    if(!/^[a-z0-9-]+\.(jpg|mp3|mp4)$/.test(a.file)||!Number.isSafeInteger(a.size)||a.size<128||a.size>file.size)bad()
+    if(!/^[a-z0-9-]+\.(jpg|mp3|mp4|wav)$/.test(a.file)||!Number.isSafeInteger(a.size)||a.size<128||a.size>file.size)bad()
     progress(i+1,c.assets.length)
     const length=4*Math.ceil(a.size/3)
     const after=offset+1+length

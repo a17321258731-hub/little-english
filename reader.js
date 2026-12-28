@@ -1,4 +1,5 @@
-async function audioBytes(c){
+async function audioBytes(c,extra){
+  if(extra)return c.media[c.study.supplement.track].arrayBuffer()
   if(c.study)return c.media[c.data.story.track].arrayBuffer()
   const raw=atob(c.audio.split(',')[1])
   return Uint8Array.from(raw,x=>x.charCodeAt(0)).buffer
@@ -39,6 +40,13 @@ async function openCourse(){
     audio.src=c.study?url(c.data.story.track):c.audio
     bar.append(pages,audio)
     if(c.study){
+      for(const [index,name] of (c.study.panels||[]).entries()){
+        const pic=new Image()
+        pic.dataset.panel=index
+        pic.loading='lazy'
+        pic.src=url(name)
+        pages.append(pic)
+      }
       const local=document.createElement('div')
       local.hidden=true
       local.id='localPages'

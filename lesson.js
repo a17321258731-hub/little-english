@@ -71,13 +71,27 @@ function displayPart(index){
   const frame=item.frame
   if(!frame) return
   const viewport=$('#storyPicture')
-  viewport.style.aspectRatio=frame.width+'/'+frame.height
-  const photo=$('#pages img[data-page="'+frame.image+'"]').cloneNode()
+  // Give the viewport height even on devices without CSS aspect-ratio.
+  viewport.style.height='0'
+  viewport.style.paddingTop=(100*frame.height/frame.width)+'%'
+  const photo=new Image()
   photo.alt=frame.alt
-  // Coordinates use a 740-unit wide page. Keep the original JPEG unchanged.
-  photo.style.width=(74000/frame.width)+'%'
-  photo.style.left=(-100*frame.left/frame.width)+'%'
-  photo.style.top=(-100*frame.top/frame.height)+'%'
+  photo.loading='eager'
+  const panel=studyUI?.panel(index)
+  const original=$('#pages img[data-page="'+frame.image+'"]').src
+  function pageCrop(){
+    // Coordinates use a 740-unit wide page. Keep the original JPEG unchanged.
+    photo.style.width=(74000/frame.width)+'%'
+    photo.style.height='auto'
+    photo.style.left=(-100*frame.left/frame.width)+'%'
+    photo.style.top=(-100*frame.top/frame.height)+'%'
+    photo.src=original
+  }
+  if(panel){
+    Object.assign(photo.style,{width:'100%',height:'100%',left:'0',top:'0'})
+    photo.onerror=()=>{photo.onerror=null;pageCrop()}
+    photo.src=panel
+  }else pageCrop()
   viewport.replaceChildren(photo)
   $('#listenPart').textContent='↻ 重听本段'
   studyUI?.paint(index)
@@ -293,7 +307,9 @@ function playing(button,on){
   }
 }
 // Decode once, without moving the story player's playhead.
-let clipContext, decoded, currentClip
+let clipContext, currentClip
+const decoded=new Map()
+function readClipBytes(extra){return audioBytes(course,extra)}
 function stopClip(){
   const old=currentClip
   currentClip=null
@@ -302,7 +318,7 @@ function stopClip(){
   if(old.source) old.source.stop()
 }
 function recording(card){
-  return lesson.story?.clips?.find(c=>c.en===card.en)
+  return studyUI?.supplement.get(card.en)??lesson.story?.clips?.find(c=>c.en===card.en)
 }
 function appendOriginal(box,card,before=null){
   const clip=recording(card)
@@ -338,10 +354,12 @@ async function playClip(clip,button,finished){
     clipContext??=new (window.AudioContext||window.webkitAudioContext)()
     await clipContext.resume()
     if(currentClip!==request)return
-    if(!decoded){
-      decoded=audioBytes(course).then(bytes=>clipContext.decodeAudioData(bytes)).catch(error=>{decoded=null;throw error})
+    const extra=!!clip.extra
+    if(!decoded.has(extra)){
+      decoded.set(extra,readClipBytes(extra).then(buf=>clipContext.decodeAudioData(buf))
+        .catch(error=>{decoded.delete(extra);throw error}))
     }
-    const buffer=await decoded
+    const buffer=await decoded.get(extra)
     if(currentClip!==request)return
     if(clip.end>buffer.duration) throw Error()
     const source=clipContext.createBufferSource()
@@ -515,7 +533,7 @@ if(!lesson.scene&&!lesson.story){
 $('h1').textContent=lesson.title
 document.title=lesson.title
 $('#sub').textContent=lesson.subtitle
-render()
+if(!$('#guideData'))render()
 
 const roundSize=lesson.roundSize??3
 const activities=[
@@ -1031,6 +1049,8 @@ if(course.study){
   let {lines}=info
   const {pages}=info, story=$('#original'), nav=$('nav'), root=$('#cards')
   const clipSrc=story.src
+  const supplement=new Map((info.supplement?.clips||[]).map(c=>[c.en,{...c,extra:true}]))
+  function panel(i){return current===0?$('#pages img[data-panel="'+i+'"]')?.src:null}
   const readings=[{name:info.mainName,sections:lesson.story.sections,lines},...(info.readings||[])]
   let current=0
   $('#pages').append(...document.querySelectorAll('#localPages img'))
@@ -1225,7 +1245,7 @@ if(course.study){
   }
   function trackClip(req,stamp){
     const c=req.clip, txt=c.context||c.en
-    const times=info.lines.flat().flatMap(l=>l.times).filter(t=>t>=c.start-.065&&t<c.end-.06)
+    const times=c.times??info.lines.flat().flatMap(l=>l.times).filter(t=>t>=c.start-.065&&t<c.end-.06)
     const tokens=txt.match(/[a-z]+(?:['’][a-z]+)*/gi)||[]
     const step=()=>{
       if(currentClip!==req)return clearCard()
@@ -1261,7 +1281,9 @@ if(course.study){
     pageTabs(panel,false)
     const p=pages.find(v=>v.number===page)
     const body=el(panel,'div','spread'), paper=el(body,'div','paper')
-    const pic=$('img[data-page="'+p.image+'"]').cloneNode()
+    const pic=new Image()
+    pic.loading='eager'
+    pic.src=$('#pages img[data-page="'+p.image+'"]').src
     pic.alt=p.title+' 第 '+p.number+' 页'
     paper.append(pic)
     const aside=el(body,'div','vocab')
@@ -1338,7 +1360,7 @@ if(course.study){
     else showMovie(panel)
     return true
   }
-  studyUI={clipSrc,changeReading,jump,resume,paint,trackClip,spoken,clearCard,stop:stopOther,render:extraView}
+  studyUI={supplement,panel,clipSrc,changeReading,jump,resume,paint,trackClip,spoken,clearCard,stop:stopOther,render:extraView}
   group=storyIndex
   render()
 })()

@@ -1,1 +1,1 @@
-const version="c5a6813949b6a2",files=["index.html","reader.html","schema.js","store.js","lesson.js","reader.js","library.js","library.css","app.webmanifest","icon180.png","icon192.png","icon512.png"]
+const version="aa4ca664deec35",files=["index.html","reader.html","schema.js","store.js","lesson.js","reader.js","library.js","library.css","app.webmanifest","icon180.png","icon192.png","icon512.png"]
